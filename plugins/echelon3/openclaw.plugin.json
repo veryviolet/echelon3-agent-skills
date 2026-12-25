@@ -1,0 +1,11 @@
+{
+  "id": "echelon3",
+  "name": "echelon3",
+  "version": "0.1.24",
+  "description": "echelon3 — config-driven PyTorch training CLI usage skill.",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  }
+}
