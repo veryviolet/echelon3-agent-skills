@@ -45,6 +45,19 @@ The root `kimi.plugin.json` exposes the same shared skill to Kimi Code.
 
 ## OpenClaw
 
+### ClawHub registry
+
+The shared skill is published as `@veryviolet/echelon3` and passed its security
+audit. Install the verified 0.1.25 release:
+
+```bash
+openclaw skills install @veryviolet/echelon3 --version 0.1.25
+```
+
+Registry page: <https://clawhub.ai/veryviolet/skills/echelon3>.
+
+### GitHub marketplace
+
 ```bash
 openclaw plugins marketplace list veryviolet/echelon3-agent-skills
 openclaw plugins install echelon3 --marketplace veryviolet/echelon3-agent-skills
@@ -60,6 +73,13 @@ Verify:
 openclaw plugins inspect echelon3
 openclaw skills info echelon3
 ```
+
+## Real agent demo
+
+A 32-second OpenClaw run shows the agent writing a config, training with the
+public echelon3 wheel, and verifying a `0.9688` best-checkpoint accuracy:
+[MP4](https://github.com/veryviolet/echelon3/blob/master/docs/assets/echelon3-agent-demo.mp4)
+and [evidence log](https://github.com/veryviolet/echelon3/blob/master/docs/assets/echelon3-agent-demo.md).
 
 ## Layout
 
