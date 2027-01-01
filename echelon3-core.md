@@ -9,7 +9,8 @@ it. This is the shared reference; each agent tool wraps this content in its own 
 
 ```bash
 pip install echelon3
-# extras: echelon3[export] (ONNX), echelon3[smp], echelon3[detection], echelon3[test]
+# extras: echelon3[export] (ONNX), echelon3[smp], echelon3[sam],
+#         echelon3[detection], echelon3[docs], echelon3[test]
 ```
 
 Project environments must use published PyPI releases of echelon3. Development
@@ -147,7 +148,7 @@ trainer:
     compile: false             # torch.compile
     times_to_validate_per_epoch: 1
     float_labels: false        # cast labels to float before the loss
-target: { path: ${oc.env:OUT,./targets/run}, checkpoints_to_keep: 2 }
+target: { path: "${oc.env:OUT,./targets/run}", checkpoints_to_keep: 2 }
 gpus: [0]                      # optional; default = all visible GPUs (multi -> DDP)
 device: cuda                   # cuda|cpu. gpus wins for the index.
 ```
@@ -318,7 +319,8 @@ Pieces (all in `echelon3` core):
 - **Trainer** — `echelon3.trainers.estimator.EstimatorTrainer` (single target) or
   `MultiTargetEstimatorTrainer` (a **list** of targets → one cloned model per target, fit only on
   rows where that target is present — NaN-masked; bundle `{target: model}`). `trainer.config`:
-  `keep_best_on`, `fit_kwargs`, `eval_set` (pass first test set to `model.fit`), `use_categorical`.
+  `keep_best_on`, `fit_kwargs`, `eval_set` (pass first test set to `model.fit`, after
+  applying the fitted `feature_transform` when present), `use_categorical`.
   Note: here `keep_best_on` is **report-only** (a single fit → one saved bundle); it does **not**
   gate/select a best checkpoint like the SGD path's `keep_best_on`.
 - **Metrics** — `echelon3.metrics.tabular`: classification AUC/Gini/KS/LogLoss/Accuracy and
@@ -327,6 +329,7 @@ Pieces (all in `echelon3` core):
 - **Inference** — `echelon3.inference.tabular` `load_bundle(path)` + `predict(bundle, data)`; the
   saved `.tar` bundle (model(s) + fitted feature_transform + feature names + target) is
   self-contained and `predict` re-applies the feature pipeline. Multi-target → `{target: preds}`.
+  Bundles contain pickled Python objects (`weights_only=False`): load only trusted files.
 
 ```yaml
 model: { module: catboost, type: CatBoostClassifier,
@@ -343,7 +346,9 @@ target: { path: ./out, checkpoints_to_keep: 1 }
 ```
 
 Multi-target (e.g. several endpoints at once) needs **both** a list `target:` and the
-multi-target trainer (regression metrics; one model per target):
+multi-target trainer (regression metrics; one model per target). `fit_kwargs` are
+forwarded, with a 1-D `sample_weight` masked per target; automatic `eval_set` and
+`use_categorical` are rejected rather than silently ignored:
 ```yaml
 data:
   train: { module: echelon3.data.tabular, type: TabularDataset, config: { path: train.csv, target: [LogD, KSOL, HLM_CLint] } }
@@ -631,7 +636,8 @@ Merged left-to-right; base configs may compose recursively.
   - **`grad_accum_steps: N`** — biggest lever when comm-bound: step the optimizer every N
     micro-batches (effective batch = N × batch_size), and under DDP all-reduce **once per
     window** instead of every step (`no_sync`) → N× fewer syncs. Bump LR for the larger batch.
-    Not for closure optimizers (SAM/LBFGS).
+    Since 0.14.2, a short final window is normalized and stepped at epoch end too.
+    Not for closure optimizers (SAM/ASAM/LBFGS).
   - **`ddp_comm: bf16`** — halve the all-reduce payload (faster sync when comm-bound; sends
     gradients in reduced precision, so verify results). `none` (default) = full-precision.
   - **`numa_affinity: true`** — best-effort (Linux) pin of each rank to its GPU's NUMA-node
@@ -664,8 +670,10 @@ Merged left-to-right; base configs may compose recursively.
   validation does not promote last to best. `reset: true` still resets training
   state while retaining the selected weights. Exceptions and partial profiling
   epochs do not overwrite last. RNG state and partially accumulated gradients are
-  not saved; for accumulation, use an epoch length divisible by `grad_accum_steps`
-  to avoid discarding a partial window. This is not bitwise stochastic replay.
+  not saved; an interrupted partial accumulation window is therefore not restored.
+  Since 0.14.2, a short final window at a normal epoch end is scaled by its actual
+  length and stepped instead of being carried into the next epoch. This is not
+  bitwise stochastic replay.
   `last.tar` is independent of numbered best checkpoints and their retention;
   default resume, `evaluate` and `export` still select the highest numbered file.
   Example: `echelon3 train -cd configs -cn experiment trainer.config.resume_from=last`.
@@ -742,7 +750,8 @@ Merged left-to-right; base configs may compose recursively.
 - **`run`** — inference over images / video. Reads `net`, optional `target`, reuses
   `export.preprocess` / `export.postprocess` (and optional `export.wrapper`), plus a
   `runner:` component whose `.process(model, preprocess, postprocess)` does the work.
-  Honors `precision` / `tf32` / `cudnn_benchmark`.
+  Honors root `device` / `gpus[0]` (since 0.14.2), `precision`, `tf32`, and
+  `cudnn_benchmark`. An omitted `export:` means identity pre/postprocess and no wrapper.
 
 ## Gotchas
 

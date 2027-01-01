@@ -32,7 +32,7 @@ grok plugin marketplace add veryviolet/echelon3-agent-skills
 grok plugin install echelon3 --trust
 ```
 
-Verified: `grok plugin details echelon3` → `echelon3 v0.1.24`, 1 skill dir.
+Verified: `grok plugin details echelon3` → `echelon3 v0.1.25`, 1 skill dir.
 
 ## Kimi Code
 
